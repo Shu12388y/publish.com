@@ -1,5 +1,11 @@
 import { useEffect } from "react";
-import { Navigate, Route, Routes, useNavigate } from "react-router-dom";
+import {
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+} from "react-router-dom";
 import type { ReactNode } from "react";
 import SignIn from "@/pages/auth/sign-in";
 import SignUp from "@/pages/auth/sign-up";
@@ -11,6 +17,17 @@ import Campaigns from "@/pages/campaigns/campaigns";
 import Content from "@/pages/content/content";
 import { restoreSession } from "@/store/auth-slice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
+
+const pageTitles: Record<string, string> = {
+  "/sign-in": "Sign in",
+  "/sign-up": "Sign up",
+  "/analysis": "Analysis",
+  "/topics": "Topics",
+  "/audience": "Audience",
+  "/settings": "Settings",
+  "/campaigns": "Campaigns",
+  "/content": "Content",
+};
 
 function ProtectedRoute({ children }: { children: ReactNode }) {
   const user = useAppSelector((state) => state.auth.user);
@@ -28,9 +45,17 @@ function ProtectedRoute({ children }: { children: ReactNode }) {
 function App() {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+
   useEffect(() => {
     void dispatch(restoreSession());
   }, [dispatch]);
+
+  useEffect(() => {
+    const pageTitle = pageTitles[pathname] ?? "Page not found";
+    document.title = `${pageTitle} | Publish.com Admin`;
+  }, [pathname]);
+
   const onModeChange = (mode: "sign-in" | "sign-up") => {
     navigate(mode === "sign-in" ? "/sign-in" : "/sign-up");
   };

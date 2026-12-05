@@ -1,5 +1,12 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Megaphone, Pencil, Plus, Trash2 } from "lucide-react";
+import {
+  LoaderCircle,
+  Megaphone,
+  Pencil,
+  Play,
+  Plus,
+  Trash2,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -10,6 +17,13 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import {
+  Popover,
+  PopoverContent,
+  PopoverDescription,
+  PopoverTitle,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { Sidebar, SidebarLayout } from "@/components/ui/sidebar";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { fetchTopics } from "@/store/topic-slice";
@@ -17,6 +31,7 @@ import {
   createCampaign,
   deleteCampaign,
   fetchCampaigns,
+  runCampaign,
   updateCampaign,
   type Campaign,
 } from "@/store/campaign-slice";
@@ -30,6 +45,10 @@ type CampaignForm = {
   scheduleTime: string;
   timezone: string;
 };
+
+function isTopicActive(status: string) {
+  return status.toLowerCase() === "active" || status === "1";
+}
 
 const emptyForm: CampaignForm = {
   subject: "",
@@ -46,10 +65,25 @@ function Campaigns() {
   const { campaigns, status, error } = useAppSelector(
     (state) => state.campaigns,
   );
-  const topics = useAppSelector((state) => state.topics.topics);
+  const {
+    topics,
+    status: topicsStatus,
+    error: topicsError,
+  } = useAppSelector((state) => state.topics);
+  const activeTopics = topics.filter((topic) => isTopicActive(topic.status));
+  const canCreateCampaign =
+    topicsStatus === "succeeded" && activeTopics.length > 0;
   const [isEditorOpen, setIsEditorOpen] = useState(false);
   const [editingCampaign, setEditingCampaign] = useState<Campaign | null>(null);
   const [form, setForm] = useState(emptyForm);
+  const [runningCampaignId, setRunningCampaignId] = useState<string | null>(
+    null,
+  );
+  const [confirmingCampaignId, setConfirmingCampaignId] = useState<
+    string | null
+  >(null);
+  const [runMessage, setRunMessage] = useState<string | null>(null);
+  const [runError, setRunError] = useState<string | null>(null);
 
   useEffect(() => {
     void dispatch(fetchCampaigns());
@@ -57,6 +91,8 @@ function Campaigns() {
   }, [dispatch]);
 
   function openCreate() {
+    if (!canCreateCampaign) return;
+
     setEditingCampaign(null);
     setForm(emptyForm);
     setIsEditorOpen(true);
@@ -113,6 +149,26 @@ function Campaigns() {
     }
   }
 
+  async function runCampaignNow(campaign: Campaign) {
+    setRunningCampaignId(campaign._id);
+    setRunMessage(null);
+    setRunError(null);
+    try {
+      const result = await dispatch(runCampaign(campaign._id)).unwrap();
+      setRunMessage(
+        `${campaign.subject} queued for ${result.recipientCount} subscribers.`,
+      );
+    } catch (requestError) {
+      setRunError(
+        requestError instanceof Error
+          ? requestError.message
+          : "Campaign delivery failed",
+      );
+    } finally {
+      setRunningCampaignId(null);
+    }
+  }
+
   return (
     <SidebarLayout>
       <Sidebar activeItem="Campaigns" />
@@ -130,7 +186,7 @@ function Campaigns() {
             </div>
             <Dialog open={isEditorOpen} onOpenChange={setIsEditorOpen}>
               <DialogTrigger asChild>
-                <Button onClick={openCreate}>
+                <Button disabled={!canCreateCampaign} onClick={openCreate}>
                   <Plus className="size-4" />
                   New campaign
                 </Button>
@@ -167,7 +223,19 @@ function Campaigns() {
                       }
                     >
                       <option value="">All topics</option>
-                      {topics.map((topic) => (
+                      {editingCampaign &&
+                        topics
+                          .filter(
+                            (topic) =>
+                              topic._id === form.topic &&
+                              !isTopicActive(topic.status),
+                          )
+                          .map((topic) => (
+                            <option key={topic._id} value={topic._id} disabled>
+                              {topic.topicName} (inactive)
+                            </option>
+                          ))}
+                      {activeTopics.map((topic) => (
                         <option key={topic._id} value={topic._id}>
                           {topic.topicName}
                         </option>
@@ -177,7 +245,7 @@ function Campaigns() {
                   <div className="space-y-2">
                     <Label htmlFor="campaign-content">Content</Label>
                     <textarea
-                      className="min-h-32 w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none ring-offset-background placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                      className="min-h-32 w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none transition-colors hover:border-ring/60 ring-offset-background placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring"
                       id="campaign-content"
                       value={form.content}
                       onChange={(event) =>
@@ -202,7 +270,7 @@ function Campaigns() {
                   </div>
                   <label className="flex items-center gap-2 text-sm">
                     <input
-                      className="size-4 rounded border-input accent-primary"
+                      className="size-4 rounded border-input accent-accent"
                       type="checkbox"
                       checked={form.isSchedule}
                       onChange={(event) =>
@@ -263,6 +331,32 @@ function Campaigns() {
               {error}
             </p>
           )}
+          {topicsStatus === "loading" && (
+            <p className="mb-4 text-sm text-muted-foreground" role="status">
+              Checking for active topics...
+            </p>
+          )}
+          {topicsStatus === "succeeded" && activeTopics.length === 0 && (
+            <p className="mb-4 text-sm text-muted-foreground" role="status">
+              Activate or create a topic before creating a campaign.
+            </p>
+          )}
+          {topicsStatus === "failed" && (
+            <p className="mb-4 text-sm text-destructive" role="alert">
+              {topicsError ?? "Could not load topics"} Campaign creation is
+              disabled until topics can be loaded.
+            </p>
+          )}
+          {runError && (
+            <p className="mb-4 text-sm text-destructive" role="alert">
+              {runError}
+            </p>
+          )}
+          {runMessage && (
+            <p className="mb-4 text-sm text-muted-foreground" role="status">
+              {runMessage}
+            </p>
+          )}
 
           <Card>
             <CardHeader>
@@ -294,14 +388,70 @@ function Campaigns() {
                         <p className="truncate font-medium">
                           {campaign.subject}
                         </p>
-                        <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
-                          {campaign.content}
-                        </p>
                         <p className="mt-2 text-xs text-muted-foreground">
                           {campaign.topic?.topicName ?? "All topics"}
                         </p>
                       </div>
                       <div className="flex shrink-0 items-center gap-2">
+                        <Popover
+                          open={confirmingCampaignId === campaign._id}
+                          onOpenChange={(open) =>
+                            setConfirmingCampaignId(open ? campaign._id : null)
+                          }
+                        >
+                          <PopoverTrigger asChild>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className="w-28"
+                              disabled={runningCampaignId !== null}
+                            >
+                              {runningCampaignId === campaign._id ? (
+                                <LoaderCircle
+                                  className="size-4 animate-spin"
+                                  aria-hidden="true"
+                                />
+                              ) : (
+                                <Play className="size-4" aria-hidden="true" />
+                              )}
+                              {runningCampaignId === campaign._id
+                                ? "Sending..."
+                                : "Run"}
+                            </Button>
+                          </PopoverTrigger>
+                          <PopoverContent align="end" className="w-72">
+                            <div className="flex flex-col gap-3">
+                              <div>
+                                <PopoverTitle>Send campaign now?</PopoverTitle>
+                                <PopoverDescription className="mt-1">
+                                  Send “{campaign.subject}” to its active,
+                                  verified subscribers. This cannot be undone.
+                                </PopoverDescription>
+                              </div>
+                              <div className="flex justify-end gap-2">
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => setConfirmingCampaignId(null)}
+                                >
+                                  Cancel
+                                </Button>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  onClick={() => {
+                                    setConfirmingCampaignId(null);
+                                    void runCampaignNow(campaign);
+                                  }}
+                                >
+                                  Run campaign
+                                </Button>
+                              </div>
+                            </div>
+                          </PopoverContent>
+                        </Popover>
                         <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium">
                           {campaign.status}
                         </span>

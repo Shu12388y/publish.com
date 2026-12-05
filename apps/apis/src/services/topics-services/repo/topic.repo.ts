@@ -1,4 +1,4 @@
-import {Topic} from "@publish.com/database/db";
+import {Campaign, Subscribers, Topic} from "@publish.com/database/db";
 
 export type CreateTopic = {
   topicName: string;
@@ -36,7 +36,30 @@ export class TopicRepository {
     );
   }
 
-  deleteById(organizationID: string, topicID: string) {
-    return Topic.findOneAndDelete({_id: topicID, organizationID});
+  async deleteById(organizationID: string, topicID: string) {
+    const filter = {_id: topicID, organizationID};
+    const topic = await Topic.findOne(filter).select({_id: 1}).lean();
+    if (!topic) {
+      return null;
+    }
+
+    const subscribers = await Subscribers.deleteMany({
+      organizationId: organizationID,
+      topicsubscriber: topic._id,
+    });
+    const campaigns = await Campaign.deleteMany({
+      organizationId: organizationID,
+      topic: topic._id,
+    });
+    const deletedTopic = await Topic.findOneAndDelete(filter);
+    if (!deletedTopic) {
+      throw new Error("Topic disappeared during cascade deletion");
+    }
+
+    return {
+      topic: deletedTopic,
+      deletedSubscribers: subscribers.deletedCount,
+      deletedCampaigns: campaigns.deletedCount,
+    };
   }
 }

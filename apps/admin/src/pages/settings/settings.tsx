@@ -110,7 +110,7 @@ function Settings() {
             </p>
           )}
           {successMessage && (
-            <p className="mb-4 text-sm text-emerald-600" role="status">
+            <p className="mb-4 text-sm text-success" role="status">
               {successMessage}
             </p>
           )}
@@ -157,7 +157,7 @@ function Settings() {
                         <div className="flex items-center gap-3">
                           <span
                             className={`inline-flex items-center gap-1.5 text-sm ${
-                              verified ? "text-emerald-600" : "text-amber-600"
+                              verified ? "text-success" : "text-warning"
                             }`}
                           >
                             {verified ? (

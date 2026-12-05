@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { MoreHorizontal, Plus, Search, Tags } from "lucide-react";
+import { Plus, Search, Tags, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -10,6 +10,17 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { Sidebar, SidebarLayout } from "@/components/ui/sidebar";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import {
@@ -29,6 +40,7 @@ function Topics() {
   const [query, setQuery] = useState("");
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [newTopic, setNewTopic] = useState({ name: "", status: "active" });
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   useEffect(() => {
     void dispatch(fetchTopics());
@@ -69,13 +81,16 @@ function Topics() {
     }
   }
 
-  async function removeTopic(id: string) {
-    if (!window.confirm("Delete this topic?")) return;
-
+  async function removeTopic(topic: (typeof topics)[number]) {
+    setSuccessMessage(null);
     try {
-      await dispatch(deleteTopic(id)).unwrap();
+      const result = await dispatch(deleteTopic(topic._id)).unwrap();
+      setSuccessMessage(
+        `${topic.topicName} deleted with ${result.deletedSubscribers} subscribers and ${result.deletedCampaigns} campaigns.`,
+      );
     } catch (requestError) {
       console.error("Topic deletion failed", requestError);
+      setSuccessMessage(null);
     }
   }
 
@@ -140,6 +155,11 @@ function Topics() {
               {error}
             </p>
           )}
+          {successMessage && (
+            <p className="mb-4 text-sm text-muted-foreground" role="status">
+              {successMessage}
+            </p>
+          )}
 
           <Card>
             <CardHeader className="gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -185,9 +205,7 @@ function Topics() {
                         <td className="py-4">
                           <span
                             className={
-                              active
-                                ? "text-emerald-600"
-                                : "text-muted-foreground"
+                              active ? "text-success" : "text-muted-foreground"
                             }
                           >
                             {active ? "Active" : "Inactive"}
@@ -197,8 +215,8 @@ function Topics() {
                           <button
                             className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full border p-0.5 shadow-inner transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
                               active
-                                ? "border-primary bg-primary"
-                                : "border-input bg-muted hover:bg-muted/80"
+                                ? "border-primary bg-primary hover:border-primary-hover hover:bg-primary-hover"
+                                : "border-input bg-muted hover:bg-secondary-hover"
                             }`}
                             type="button"
                             role="switch"
@@ -215,14 +233,48 @@ function Topics() {
                           </button>
                         </td>
                         <td className="py-4 text-right">
-                          <button
-                            className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-destructive"
-                            type="button"
-                            aria-label={`Delete ${topic.topicName}`}
-                            onClick={() => void removeTopic(topic._id)}
-                          >
-                            <MoreHorizontal className="size-4" />
-                          </button>
+                          <AlertDialog>
+                            <AlertDialogTrigger asChild>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                aria-label={`Delete ${topic.topicName}`}
+                                disabled={status === "loading"}
+                              >
+                                <Trash2 className="size-4 text-destructive" />
+                              </Button>
+                            </AlertDialogTrigger>
+                            <AlertDialogContent>
+                              <AlertDialogHeader>
+                                <AlertDialogTitle>
+                                  Delete “{topic.topicName}”?
+                                </AlertDialogTitle>
+                                <AlertDialogDescription>
+                                  Its subscribers and campaigns will also be
+                                  permanently deleted. This action cannot be
+                                  undone.
+                                </AlertDialogDescription>
+                              </AlertDialogHeader>
+                              <AlertDialogFooter>
+                                <AlertDialogCancel asChild>
+                                  <Button type="button" variant="outline">
+                                    Cancel
+                                  </Button>
+                                </AlertDialogCancel>
+                                <AlertDialogAction asChild>
+                                  <Button
+                                    type="button"
+                                    className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                                    disabled={status === "loading"}
+                                    onClick={() => void removeTopic(topic)}
+                                  >
+                                    Delete topic
+                                  </Button>
+                                </AlertDialogAction>
+                              </AlertDialogFooter>
+                            </AlertDialogContent>
+                          </AlertDialog>
                         </td>
                       </tr>
                     );

@@ -82,7 +82,7 @@ function Sidebar({ activeItem = "Analytics" }: SidebarProps) {
       )}
       <aside
         className={cn(
-          "group fixed inset-y-0 left-0 z-50 flex w-72 shrink-0 flex-col overflow-y-auto border-r border-[#29445b] bg-[#102a43] p-5 text-[#edf3f1] transition-transform duration-200 md:sticky md:top-0 md:h-svh md:translate-x-0",
+          "group fixed inset-y-0 left-0 z-50 flex w-72 shrink-0 flex-col overflow-y-auto border-r border-sidebar-border bg-sidebar p-5 text-sidebar-foreground transition-transform duration-200 md:sticky md:top-0 md:h-svh md:translate-x-0",
           isMobileOpen ? "translate-x-0" : "-translate-x-full",
           isCollapsed ? "md:w-20" : "md:w-64",
         )}
@@ -90,19 +90,19 @@ function Sidebar({ activeItem = "Analytics" }: SidebarProps) {
         <div className="mb-8 flex items-center">
           <Link
             className={cn(
-              "flex items-center gap-2 text-lg font-semibold tracking-tight text-white",
+              "flex items-center gap-2 text-lg font-semibold tracking-tight text-sidebar-foreground",
               isCollapsed && "justify-center",
             )}
             to="/analysis"
             title={isCollapsed ? "Publish.com" : undefined}
           >
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#d7e5ea] text-sm font-bold text-[#102a43]">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sidebar-accent text-sm font-bold text-sidebar-accent-foreground">
               P
             </span>
             {!isCollapsed && <span>Publish.com</span>}
           </Link>
           <Button
-            className="ml-auto md:hidden"
+            className="ml-auto text-sidebar-foreground hover:bg-sidebar-hover hover:text-sidebar-foreground md:hidden"
             type="button"
             variant="ghost"
             size="icon"
@@ -122,11 +122,11 @@ function Sidebar({ activeItem = "Analytics" }: SidebarProps) {
               <Link
                 key={item.label}
                 className={cn(
-                  "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
+                  "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar",
                   isCollapsed && "md:justify-center md:px-0",
                   isActive
-                    ? "bg-[#d7e5ea] text-[#102a43]"
-                    : "text-[#a9bdc9] hover:bg-[#193b57] hover:text-white",
+                    ? "bg-sidebar-accent text-sidebar-accent-foreground"
+                    : "text-sidebar-muted hover:bg-sidebar-hover hover:text-sidebar-foreground",
                 )}
                 to={item.href}
                 title={isCollapsed ? item.label : undefined}
@@ -138,10 +138,10 @@ function Sidebar({ activeItem = "Analytics" }: SidebarProps) {
           })}
         </nav>
 
-        <div className="mt-4 border-t pt-4 md:mt-auto">
+        <div className="mt-4 border-t border-sidebar-border pt-4 md:mt-auto">
           <Link
             className={cn(
-              "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-[#a9bdc9] transition-colors hover:bg-[#193b57] hover:text-white",
+              "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-sidebar-muted transition-colors hover:bg-sidebar-hover hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar",
               isCollapsed && "md:justify-center md:px-0",
             )}
             to="/settings"
@@ -152,7 +152,7 @@ function Sidebar({ activeItem = "Analytics" }: SidebarProps) {
           </Link>
           <button
             className={cn(
-              "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-[#a9bdc9] transition-colors hover:bg-[#193b57] hover:text-white",
+              "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-sidebar-muted transition-colors hover:bg-sidebar-hover hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar",
               isCollapsed && "md:justify-center md:px-0",
             )}
             type="button"
@@ -165,17 +165,17 @@ function Sidebar({ activeItem = "Analytics" }: SidebarProps) {
           </button>
           <div
             className={cn(
-              "mt-4 flex items-center gap-3 border-t border-[#29445b] px-2 pt-4",
+              "mt-4 flex items-center gap-3 border-t border-sidebar-border px-2 pt-4",
               isCollapsed && "md:justify-center md:px-0",
             )}
           >
-            <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#dce8e7] text-xs font-semibold text-[#102a43]">
+            <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-sidebar-accent text-xs font-semibold text-sidebar-accent-foreground">
               {initials}
             </div>
             {!isCollapsed && (
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium">{user?.fullname}</p>
-                <p className="truncate text-xs text-[#8fa8b7]">
+                <p className="truncate text-xs text-sidebar-muted">
                   {user?.organization}
                 </p>
               </div>
@@ -183,7 +183,7 @@ function Sidebar({ activeItem = "Analytics" }: SidebarProps) {
           </div>
           <Button
             className={cn(
-              "mt-4 hidden border-[#35546a] text-[#a9bdc9] hover:bg-[#193b57] hover:text-white md:inline-flex",
+              "mt-4 hidden border-sidebar-border bg-sidebar text-sidebar-muted hover:bg-sidebar-hover hover:text-sidebar-foreground focus-visible:ring-offset-sidebar md:inline-flex",
               isCollapsed ? "size-8 w-8" : "w-full justify-start",
             )}
             type="button"

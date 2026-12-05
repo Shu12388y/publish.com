@@ -7,10 +7,22 @@ export type UpsertSubscriber = {
 };
 
 export class SubscriberRepository {
-  findAllByOrganization(organizationId: string) {
-    return Subscribers.find({ organizationId })
-      .populate("topicsubscriber", "topicName")
-      .sort({ createdAt: -1 });
+  async findAllByOrganization(
+    organizationId: string,
+    page: number,
+    limit: number,
+  ) {
+    const filter = { organizationId };
+    const [subscribers, total] = await Promise.all([
+      Subscribers.find(filter)
+        .populate("topicsubscriber", "topicName")
+        .sort({ createdAt: -1, _id: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit),
+      Subscribers.countDocuments(filter),
+    ]);
+
+    return { subscribers, total };
   }
 
   async upsertMany(subscribers: UpsertSubscriber[]) {
@@ -45,5 +57,16 @@ export class SubscriberRepository {
       );
     }
     return results;
+  }
+
+  deleteManyByOrganization(organizationId: string, subscriberIDs: string[]) {
+    return Subscribers.deleteMany({
+      organizationId,
+      _id: { $in: subscriberIDs },
+    });
+  }
+
+  deleteAllByOrganization(organizationId: string) {
+    return Subscribers.deleteMany({ organizationId });
   }
 }

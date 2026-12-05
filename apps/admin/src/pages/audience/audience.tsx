@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Mail, Plus, Tags, Upload, Users } from "lucide-react";
+import { Mail, Plus, Tags, Trash2, Upload, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -15,9 +15,13 @@ import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { fetchTopics } from "@/store/topic-slice";
 import {
   createSubscriber,
+  deleteAllSubscribers,
+  deleteSubscribers,
   fetchSubscribers,
   uploadSubscribers,
 } from "@/store/subscriber-slice";
+
+const SUBSCRIBERS_PER_PAGE = 20;
 
 function isActiveTopic(status: string) {
   return status.toLowerCase() === "active" || status === "1";
@@ -28,6 +32,7 @@ function Audience() {
   const { topics } = useAppSelector((state) => state.topics);
   const {
     subscribers,
+    pagination,
     status: subscriberStatus,
     error,
   } = useAppSelector((state) => state.subscribers);
@@ -37,11 +42,24 @@ function Audience() {
   const [selectedTopic, setSelectedTopic] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [selectedSubscriberIds, setSelectedSubscriberIds] = useState<
+    Set<string>
+  >(new Set());
   const activeTopics = topics.filter((topic) => isActiveTopic(topic.status));
+  const allSubscribersOnPageSelected =
+    subscribers.length > 0 &&
+    subscribers.every((subscriber) =>
+      selectedSubscriberIds.has(subscriber._id),
+    );
 
   useEffect(() => {
     void dispatch(fetchTopics());
-    void dispatch(fetchSubscribers());
+  }, [dispatch]);
+
+  useEffect(() => {
+    void dispatch(
+      fetchSubscribers({ page: 1, limit: SUBSCRIBERS_PER_PAGE }),
+    );
   }, [dispatch]);
 
   const topicName = selectedTopic || activeTopics[0]?.topicName || "";
@@ -52,6 +70,13 @@ function Audience() {
 
     try {
       await dispatch(createSubscriber({ email, topic: topicName })).unwrap();
+      await dispatch(
+        fetchSubscribers({
+          page: pagination.page,
+          limit: SUBSCRIBERS_PER_PAGE,
+        }),
+      ).unwrap();
+      setSelectedSubscriberIds(new Set());
       setEmail("");
       setSuccessMessage("Subscriber added successfully.");
       setIsAddOpen(false);
@@ -69,12 +94,81 @@ function Audience() {
       const result = await dispatch(
         uploadSubscribers({ file, topic: topicName }),
       ).unwrap();
-      await dispatch(fetchSubscribers()).unwrap();
+      await dispatch(
+        fetchSubscribers({
+          page: pagination.page,
+          limit: SUBSCRIBERS_PER_PAGE,
+        }),
+      ).unwrap();
+      setSelectedSubscriberIds(new Set());
       setFile(null);
       setSuccessMessage(`${result.count} subscribers imported successfully.`);
       setIsAddOpen(false);
     } catch (requestError) {
       console.error("Subscriber upload failed", requestError);
+      setSuccessMessage(null);
+    }
+  }
+
+  async function deleteSelectedSubscribers() {
+    const ids = [...selectedSubscriberIds];
+    if (
+      ids.length === 0 ||
+      !window.confirm(
+        `Permanently delete ${ids.length} selected subscriber${ids.length === 1 ? "" : "s"}? This cannot be undone.`,
+      )
+    ) {
+      return;
+    }
+
+    let deletedCount: number;
+    try {
+      ({ deletedCount } = await dispatch(deleteSubscribers(ids)).unwrap());
+    } catch (requestError) {
+      console.error("Subscriber deletion failed", requestError);
+      setSuccessMessage(null);
+      return;
+    }
+
+    setSelectedSubscriberIds(new Set());
+    const totalAfterDelete = Math.max(0, pagination.total - deletedCount);
+    const lastPageAfterDelete = Math.max(
+      1,
+      Math.ceil(totalAfterDelete / pagination.limit),
+    );
+    const pageAfterDelete = Math.min(pagination.page, lastPageAfterDelete);
+
+    try {
+      await dispatch(
+        fetchSubscribers({
+          page: pageAfterDelete,
+          limit: SUBSCRIBERS_PER_PAGE,
+        }),
+      ).unwrap();
+    } catch (requestError) {
+      console.error("Subscriber list refresh after deletion failed", requestError);
+    }
+    setSuccessMessage(`${deletedCount} subscribers deleted.`);
+  }
+
+  async function deleteAllSubscribersNow() {
+    if (
+      pagination.total === 0 ||
+      !window.confirm(
+        `Permanently delete all ${pagination.total} subscribers in your organization? This cannot be undone.`,
+      )
+    ) {
+      return;
+    }
+
+    try {
+      const { deletedCount } = await dispatch(
+        deleteAllSubscribers(),
+      ).unwrap();
+      setSelectedSubscriberIds(new Set());
+      setSuccessMessage(`${deletedCount} subscribers deleted.`);
+    } catch (requestError) {
+      console.error("Deleting all subscribers failed", requestError);
       setSuccessMessage(null);
     }
   }
@@ -107,7 +201,7 @@ function Audience() {
                 </DialogTitle>
                 <div className="flex border-b">
                   <button
-                    className={`flex-1 border-b-2 pb-3 text-sm font-medium ${
+                    className={`flex-1 border-b-2 pb-3 text-sm font-medium transition-colors hover:text-foreground ${
                       activeTab === "single"
                         ? "border-primary text-foreground"
                         : "border-transparent text-muted-foreground"
@@ -118,7 +212,7 @@ function Audience() {
                     Single email
                   </button>
                   <button
-                    className={`flex-1 border-b-2 pb-3 text-sm font-medium ${
+                    className={`flex-1 border-b-2 pb-3 text-sm font-medium transition-colors hover:text-foreground ${
                       activeTab === "bulk"
                         ? "border-primary text-foreground"
                         : "border-transparent text-muted-foreground"
@@ -230,25 +324,79 @@ function Audience() {
             </p>
           )}
           {successMessage && (
-            <p className="mb-4 text-sm text-emerald-600" role="status">
+            <p className="mb-4 text-sm text-success" role="status">
               {successMessage}
             </p>
           )}
 
           <Card>
             <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-base">
-                <Users className="size-4" />
-                All subscribers
-              </CardTitle>
-              <p className="text-sm text-muted-foreground">
-                {subscribers.length} subscribers
-              </p>
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <CardTitle className="flex items-center gap-2 text-base">
+                    <Users className="size-4" />
+                    All subscribers
+                  </CardTitle>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {pagination.total} subscribers
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {selectedSubscriberIds.size > 0 && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={subscriberStatus === "loading"}
+                      onClick={() => void deleteSelectedSubscribers()}
+                    >
+                      <Trash2 className="size-4" />
+                      Delete selected ({selectedSubscriberIds.size})
+                    </Button>
+                  )}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={
+                      pagination.total === 0 ||
+                      subscriberStatus === "loading"
+                    }
+                    onClick={() => void deleteAllSubscribersNow()}
+                  >
+                    <Trash2 className="size-4 text-destructive" />
+                    Delete all
+                  </Button>
+                </div>
+              </div>
             </CardHeader>
             <CardContent className="overflow-x-auto">
-              <table className="w-full min-w-[560px] text-left text-sm">
+              <table className="w-full min-w-[600px] text-left text-sm">
                 <thead className="border-b text-xs uppercase text-muted-foreground">
                   <tr>
+                    <th className="w-10 pb-3 pr-3 font-medium">
+                      <input
+                        aria-label="Select all subscribers on this page"
+                        checked={allSubscribersOnPageSelected}
+                        className="size-4 rounded border-input accent-accent"
+                        disabled={
+                          subscribers.length === 0 ||
+                          subscriberStatus === "loading"
+                        }
+                        onChange={(event) =>
+                          setSelectedSubscriberIds(
+                            event.target.checked
+                              ? new Set(
+                                  subscribers.map(
+                                    (subscriber) => subscriber._id,
+                                  ),
+                                )
+                              : new Set(),
+                          )
+                        }
+                        type="checkbox"
+                      />
+                    </th>
                     <th className="pb-3 font-medium">Email</th>
                     <th className="pb-3 font-medium">Topic</th>
                     <th className="pb-3 font-medium">Status</th>
@@ -258,6 +406,26 @@ function Audience() {
                 <tbody className="divide-y">
                   {subscribers.map((subscriber) => (
                     <tr key={subscriber._id}>
+                      <td className="py-4 pr-3">
+                        <input
+                          aria-label={`Select ${subscriber.email}`}
+                          checked={selectedSubscriberIds.has(subscriber._id)}
+                          className="size-4 rounded border-input accent-accent"
+                          disabled={subscriberStatus === "loading"}
+                          onChange={(event) =>
+                            setSelectedSubscriberIds((selected) => {
+                              const next = new Set(selected);
+                              if (event.target.checked) {
+                                next.add(subscriber._id);
+                              } else {
+                                next.delete(subscriber._id);
+                              }
+                              return next;
+                            })
+                          }
+                          type="checkbox"
+                        />
+                      </td>
                       <td className="py-4 font-medium">{subscriber.email}</td>
                       <td className="py-4">
                         <span className="inline-flex items-center gap-2 text-muted-foreground">
@@ -265,7 +433,7 @@ function Audience() {
                           {subscriber.topicsubscriber.topicName}
                         </span>
                       </td>
-                      <td className="py-4 text-emerald-600">
+                      <td className="py-4 text-success">
                         {subscriber.isActive ? "Active" : "Inactive"}
                       </td>
                       <td className="py-4 text-muted-foreground">
@@ -283,6 +451,63 @@ function Audience() {
               {subscriberStatus !== "loading" && subscribers.length === 0 && (
                 <div className="py-12 text-center text-sm text-muted-foreground">
                   No subscribers found.
+                </div>
+              )}
+              {pagination.totalPages > 1 && (
+                <div className="flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
+                  <p className="text-sm text-muted-foreground" aria-live="polite">
+                    Showing{" "}
+                    {(pagination.page - 1) * pagination.limit + 1}–
+                    {Math.min(
+                      pagination.page * pagination.limit,
+                      pagination.total,
+                    )}{" "}
+                    of {pagination.total}
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={
+                        pagination.page <= 1 || subscriberStatus === "loading"
+                      }
+                      onClick={() => {
+                        setSelectedSubscriberIds(new Set());
+                        void dispatch(
+                          fetchSubscribers({
+                            page: pagination.page - 1,
+                            limit: SUBSCRIBERS_PER_PAGE,
+                          }),
+                        );
+                      }}
+                    >
+                      Previous
+                    </Button>
+                    <span className="min-w-20 text-center text-sm text-muted-foreground">
+                      Page {pagination.page} of {pagination.totalPages}
+                    </span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={
+                        pagination.page >= pagination.totalPages ||
+                        subscriberStatus === "loading"
+                      }
+                      onClick={() => {
+                        setSelectedSubscriberIds(new Set());
+                        void dispatch(
+                          fetchSubscribers({
+                            page: pagination.page + 1,
+                            limit: SUBSCRIBERS_PER_PAGE,
+                          }),
+                        );
+                      }}
+                    >
+                      Next
+                    </Button>
+                  </div>
                 </div>
               )}
             </CardContent>

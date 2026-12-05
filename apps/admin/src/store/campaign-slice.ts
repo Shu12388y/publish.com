@@ -28,6 +28,11 @@ export type CampaignInput = {
   timezone?: string;
 };
 
+export type RunCampaignResult = {
+  message: string;
+  recipientCount: number;
+};
+
 type CampaignState = {
   campaigns: Campaign[];
   status: "idle" | "loading" | "succeeded" | "failed";
@@ -72,6 +77,12 @@ export const deleteCampaign = createAsyncThunk(
     );
     return id;
   },
+);
+
+export const runCampaign = createAsyncThunk(
+  "campaigns/run",
+  async (id: string) =>
+    apiRequest<RunCampaignResult>(`campaigns/${id}/run`, undefined, "POST"),
 );
 
 const campaignSlice = createSlice({

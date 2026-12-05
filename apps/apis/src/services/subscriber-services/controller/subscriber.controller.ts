@@ -1,4 +1,5 @@
 import type { Context } from "hono";
+import mongoose from "mongoose";
 import { z } from "zod";
 import { Topic } from "@publish.com/database/db";
 import type { SubscriberRepository } from "../repo/subscriber.repo.js";
@@ -11,6 +12,18 @@ import {
   parseSubscriberInput,
   verifyWebhookSignature,
 } from "../helper/subscriber.helper.js";
+
+const subscriberPaginationSchema = z.object({
+  page: z.coerce.number().int().min(1).max(1_000_000).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+});
+
+const subscriberBulkDeleteSchema = z.object({
+  ids: z
+    .array(z.string().refine(mongoose.isValidObjectId))
+    .min(1)
+    .max(100),
+});
 
 export class SubscriberController {
   constructor(private readonly repository: SubscriberRepository) {}
@@ -44,10 +57,54 @@ export class SubscriberController {
   };
 
   findAll = async (c: Context) => {
-    const subscribers = await this.repository.findAllByOrganization(
+    const pagination = subscriberPaginationSchema.safeParse({
+      page: c.req.query("page"),
+      limit: c.req.query("limit"),
+    });
+    if (!pagination.success) {
+      return c.json({ message: "Invalid pagination parameters" }, 400);
+    }
+
+    const { page, limit } = pagination.data;
+    const { subscribers, total } = await this.repository.findAllByOrganization(
+      c.var.auth.organizationID,
+      page,
+      limit,
+    );
+    return c.json({
+      subscribers,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+      },
+    });
+  };
+
+  deleteMany = async (c: Context) => {
+    const input = subscriberBulkDeleteSchema.safeParse(
+      await c.req.json().catch(() => null),
+    );
+    if (!input.success) {
+      return c.json(
+        { message: "Select between 1 and 100 valid subscribers to delete" },
+        400,
+      );
+    }
+
+    const { deletedCount } = await this.repository.deleteManyByOrganization(
+      c.var.auth.organizationID,
+      [...new Set(input.data.ids)],
+    );
+    return c.json({ message: "Subscribers deleted", deletedCount });
+  };
+
+  deleteAll = async (c: Context) => {
+    const { deletedCount } = await this.repository.deleteAllByOrganization(
       c.var.auth.organizationID,
     );
-    return c.json({ subscribers });
+    return c.json({ message: "All subscribers deleted", deletedCount });
   };
 
   create = async (c: Context) => {

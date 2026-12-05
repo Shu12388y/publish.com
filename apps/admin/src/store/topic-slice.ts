@@ -46,8 +46,12 @@ export const updateTopic = createAsyncThunk(
 export const deleteTopic = createAsyncThunk(
   "topics/delete",
   async (id: string) => {
-    await apiRequest<{ message: string }>(`topics/${id}`, undefined, "DELETE");
-    return id;
+    const result = await apiRequest<{
+      message: string;
+      deletedSubscribers: number;
+      deletedCampaigns: number;
+    }>(`topics/${id}`, undefined, "DELETE");
+    return { id, ...result };
   },
 );
 
@@ -105,7 +109,7 @@ const topicSlice = createSlice({
       .addCase(deleteTopic.fulfilled, (state, action) => {
         state.status = "succeeded";
         state.topics = state.topics.filter(
-          (topic) => topic._id !== action.payload,
+          (topic) => topic._id !== action.payload.id,
         );
       })
       .addCase(deleteTopic.rejected, (state, action) => {

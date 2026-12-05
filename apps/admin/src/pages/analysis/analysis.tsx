@@ -64,7 +64,7 @@ function StatCard({
           <Icon className="size-4 text-muted-foreground" />
         </div>
         <p className="mt-3 text-2xl font-semibold tracking-tight">{value}</p>
-        <p className="mt-1 flex items-center gap-1 text-xs text-emerald-600">
+        <p className="mt-1 flex items-center gap-1 text-xs text-success">
           <ArrowUpRight className="size-3" />
           {change}{" "}
           <span className="text-muted-foreground">from last month</span>
@@ -138,7 +138,7 @@ function Analysis() {
                     Views across the last 7 days
                   </p>
                 </div>
-                <span className="flex items-center gap-1 text-sm text-emerald-600">
+                <span className="flex items-center gap-1 text-sm text-success">
                   <ArrowUpRight className="size-4" /> 12.5%
                 </span>
               </CardHeader>
@@ -207,7 +207,7 @@ function Analysis() {
                 </p>
               </div>
               <a
-                className="text-sm font-medium text-primary hover:underline"
+                className="text-sm font-medium text-primary transition-colors hover:text-accent-hover hover:underline"
                 href="#content"
               >
                 View all
@@ -232,7 +232,7 @@ function Analysis() {
                         <span
                           className={
                             item.status === "Published"
-                              ? "text-emerald-600"
+                              ? "text-success"
                               : "text-muted-foreground"
                           }
                         >
@@ -247,7 +247,7 @@ function Analysis() {
                       </td>
                       <td className="py-4 text-right">
                         <button
-                          className="rounded-md p-1.5 hover:bg-muted"
+                          className="rounded-md p-1.5 transition-colors hover:bg-secondary-hover"
                           type="button"
                           aria-label={`More options for ${item.title}`}
                         >

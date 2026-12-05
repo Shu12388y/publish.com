@@ -61,7 +61,7 @@ function AuthForm({ mode, onModeChange }: AuthFormProps) {
     <main className="flex min-h-svh items-center justify-center bg-muted/30 p-4 sm:p-8">
       <div className="grid w-full max-w-5xl overflow-hidden rounded-2xl border bg-background shadow-xl md:grid-cols-2">
         <div className="relative hidden min-h-[680px] overflow-hidden bg-primary p-10 text-primary-foreground md:flex md:flex-col md:justify-between">
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,oklch(0.5_0.15_300),transparent_55%)]" />
+          <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,color-mix(in_oklab,var(--accent)_40%,transparent),transparent_55%)]" />
           <div className="relative z-10">
             <div className="flex size-11 items-center justify-center rounded-xl bg-primary-foreground text-lg font-bold text-primary">
               P
@@ -147,7 +147,7 @@ function AuthForm({ mode, onModeChange }: AuthFormProps) {
                       <Label htmlFor="password">Password</Label>
                       {!isSignUp && (
                         <a
-                          className="text-xs font-medium text-primary hover:underline"
+                          className="text-xs font-medium text-primary transition-colors hover:text-accent-hover hover:underline"
                           href="#forgot-password"
                         >
                           Forgot password?
@@ -211,7 +211,7 @@ function AuthForm({ mode, onModeChange }: AuthFormProps) {
                   ? "Already have an account?"
                   : "Don't have an account?"}{" "}
                 <button
-                  className="ml-1 font-medium text-primary hover:underline"
+                  className="ml-1 font-medium text-primary transition-colors hover:text-accent-hover hover:underline"
                   type="button"
                   onClick={() => onModeChange(isSignUp ? "sign-in" : "sign-up")}
                 >

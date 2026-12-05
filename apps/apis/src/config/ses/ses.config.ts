@@ -17,6 +17,13 @@ type TransactionalEmail = {
   from?: string;
 };
 
+type CampaignEmailBatch = {
+  recipients: string[];
+  subject: string;
+  html: string;
+  text?: string;
+};
+
 type BulkEmailRecipient = {
   email: string;
   replacementTemplateData?: Record<string, unknown>;
@@ -56,6 +63,35 @@ export function sendTransactionalEmail({
       Source: getSender(from),
       Destination: {
         ToAddresses: Array.isArray(to) ? to : [to],
+      },
+      Message: {
+        Subject: { Data: subject, Charset: "UTF-8" },
+        Body: {
+          Html: { Data: html, Charset: "UTF-8" },
+          ...(text ? { Text: { Data: text, Charset: "UTF-8" } } : {}),
+        },
+      },
+    })
+    .promise();
+}
+
+export function sendCampaignEmailBatch({
+  recipients,
+  subject,
+  html,
+  text,
+}: CampaignEmailBatch) {
+  if (recipients.length === 0 || recipients.length > bulkRecipientLimit) {
+    throw new Error(
+      `Campaign email batches must contain between 1 and ${bulkRecipientLimit} recipients`,
+    );
+  }
+
+  return ses
+    .sendEmail({
+      Source: getSender(),
+      Destination: {
+        BccAddresses: recipients,
       },
       Message: {
         Subject: { Data: subject, Charset: "UTF-8" },

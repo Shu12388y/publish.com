@@ -70,13 +70,25 @@ export class TopicController {
       return c.json({message: "Invalid topic ID"}, 400);
     }
 
-    const topic = await this.repository.deleteById(
-      c.var.auth.organizationID,
-      topicID,
-    );
-    return topic
-      ? c.json({message: "Topic deleted successfully"})
-      : c.json({message: "Topic not found"}, 404);
+    try {
+      const result = await this.repository.deleteById(
+        c.var.auth.organizationID,
+        topicID,
+      );
+      return result
+        ? c.json({
+            message: "Topic and related data deleted successfully",
+            deletedSubscribers: result.deletedSubscribers,
+            deletedCampaigns: result.deletedCampaigns,
+          })
+        : c.json({message: "Topic not found"}, 404);
+    } catch (error) {
+      console.error("Topic cascade deletion failed", error);
+      return c.json(
+        {message: "Could not delete the topic and its related records"},
+        500,
+      );
+    }
   };
 }
 

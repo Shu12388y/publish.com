@@ -13,22 +13,34 @@ export type Subscriber = {
   organizationId: string;
 };
 
+export type SubscriberPagination = {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+};
+
 type SubscriberState = {
   subscribers: Subscriber[];
+  pagination: SubscriberPagination;
   status: "idle" | "loading" | "succeeded" | "failed";
   error: string | null;
 };
 
 const initialState: SubscriberState = {
   subscribers: [],
+  pagination: { page: 1, limit: 20, total: 0, totalPages: 0 },
   status: "idle",
   error: null,
 };
 
 export const fetchSubscribers = createAsyncThunk(
   "subscribers/fetchAll",
-  async () =>
-    apiRequest<{ subscribers: Subscriber[] }>("subscribers", undefined, "GET"),
+  async ({ page, limit }: { page: number; limit: number }) =>
+    apiRequest<{
+      subscribers: Subscriber[];
+      pagination: SubscriberPagination;
+    }>(`subscribers?page=${page}&limit=${limit}`, undefined, "GET"),
 );
 
 export const createSubscriber = createAsyncThunk(
@@ -38,6 +50,27 @@ export const createSubscriber = createAsyncThunk(
       email,
       topics: topic,
     }),
+);
+
+export const deleteSubscribers = createAsyncThunk(
+  "subscribers/deleteMany",
+  async (ids: string[]) => {
+    const result = await apiRequest<{
+      message: string;
+      deletedCount: number;
+    }>("subscribers/bulk-delete", { ids });
+    return { ...result, ids };
+  },
+);
+
+export const deleteAllSubscribers = createAsyncThunk(
+  "subscribers/deleteAll",
+  async () =>
+    apiRequest<{ message: string; deletedCount: number }>(
+      "subscribers",
+      undefined,
+      "DELETE",
+    ),
 );
 
 export const uploadSubscribers = createAsyncThunk(
@@ -66,6 +99,7 @@ const subscriberSlice = createSlice({
       .addCase(fetchSubscribers.fulfilled, (state, action) => {
         state.status = "succeeded";
         state.subscribers = action.payload.subscribers;
+        state.pagination = action.payload.pagination;
       })
       .addCase(fetchSubscribers.rejected, (state, action) => {
         state.status = "failed";
@@ -75,20 +109,52 @@ const subscriberSlice = createSlice({
         state.status = "loading";
         state.error = null;
       })
-      .addCase(createSubscriber.fulfilled, (state, action) => {
+      .addCase(createSubscriber.fulfilled, (state) => {
         state.status = "succeeded";
-        const index = state.subscribers.findIndex(
-          (subscriber) => subscriber._id === action.payload.subscriber._id,
-        );
-        if (index === -1) {
-          state.subscribers.unshift(action.payload.subscriber);
-        } else {
-          state.subscribers[index] = action.payload.subscriber;
-        }
       })
       .addCase(createSubscriber.rejected, (state, action) => {
         state.status = "failed";
         state.error = action.error.message ?? "Could not add subscriber";
+      })
+      .addCase(deleteSubscribers.pending, (state) => {
+        state.status = "loading";
+        state.error = null;
+      })
+      .addCase(deleteSubscribers.fulfilled, (state, action) => {
+        state.status = "succeeded";
+        const deletedIDs = new Set(action.payload.ids);
+        state.subscribers = state.subscribers.filter(
+          (subscriber) => !deletedIDs.has(subscriber._id),
+        );
+        state.pagination.total = Math.max(
+          0,
+          state.pagination.total - action.payload.deletedCount,
+        );
+        state.pagination.totalPages = Math.ceil(
+          state.pagination.total / state.pagination.limit,
+        );
+      })
+      .addCase(deleteSubscribers.rejected, (state, action) => {
+        state.status = "failed";
+        state.error = action.error.message ?? "Could not delete subscribers";
+      })
+      .addCase(deleteAllSubscribers.pending, (state) => {
+        state.status = "loading";
+        state.error = null;
+      })
+      .addCase(deleteAllSubscribers.fulfilled, (state) => {
+        state.status = "succeeded";
+        state.subscribers = [];
+        state.pagination = {
+          ...state.pagination,
+          page: 1,
+          total: 0,
+          totalPages: 0,
+        };
+      })
+      .addCase(deleteAllSubscribers.rejected, (state, action) => {
+        state.status = "failed";
+        state.error = action.error.message ?? "Could not delete all subscribers";
       })
       .addCase(uploadSubscribers.pending, (state) => {
         state.status = "loading";

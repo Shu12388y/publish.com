@@ -11,5 +11,6 @@ campaignRoute.use("*", requireAuth);
 campaignRoute.post("/campaigns", campaignController.create);
 campaignRoute.get("/campaigns", campaignController.findAll);
 campaignRoute.get("/campaigns/:campaignID", campaignController.find);
+campaignRoute.post("/campaigns/:campaignID/run", campaignController.run);
 campaignRoute.patch("/campaigns/:campaignID", campaignController.update);
 campaignRoute.delete("/campaigns/:campaignID", campaignController.delete);
